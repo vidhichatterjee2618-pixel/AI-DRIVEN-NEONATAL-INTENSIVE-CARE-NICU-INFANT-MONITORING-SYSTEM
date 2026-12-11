@@ -1,0 +1,100 @@
+{
+  "synthetic": {
+    "clip_id": "synthetic_test",
+    "subject": "SYNTH",
+    "seconds": 103.9667,
+    "rate": {
+      "n": 2104,
+      "coverage": 0.7115384615384616,
+      "mae": 5.745416315527021,
+      "rmse": 10.78192759373353,
+      "median_ae": 0.5837999999999965,
+      "p90_ae": 20.019908360655744,
+      "bias": 0.11722395021712481,
+      "within_5": 0.6425855513307985,
+      "within_10": 0.8060836501901141,
+      "harmonic_frac": 0.04990494296577947,
+      "per_clip": {}
+    },
+    "rate_summary": "n=2104 MAE=5.75 RMSE=10.78 medianAE=0.58 p90AE=20.02 bias=+0.12 within5=64.3% within10=80.6% harmonic=5.0%",
+    "events": {
+      "apnea": "events true=1 detected=1 TP=1 FN=0 FP=0 recall=1.00 precision=1.00 latency mean=21.5s max=21.5s",
+      "apnea_detail": {
+        "recall": 1.0,
+        "precision": 1.0,
+        "mean_latency_s": 21.467,
+        "max_latency_s": 21.467
+      }
+    },
+    "stress": {
+      "mean": 0.08420208333333334,
+      "max": 0.3992,
+      "p95": 0.39030499999999996,
+      "frac_critical": 0.09038461538461538,
+      "frac_elevated": 0.0,
+      "frac_normal": 0.9096153846153846
+    },
+    "segments": [
+      {
+        "style": "normal",
+        "start": 0.0,
+        "end": 22.0,
+        "ref_bpm_mean": 45.0,
+        "pred_bpm_mean": 44.56772592592593,
+        "mae": 0.5586337037037037,
+        "n_pred": 540,
+        "n_ref": 660
+      },
+      {
+        "style": "tachypnea",
+        "start": 22.0,
+        "end": 34.0,
+        "ref_bpm_mean": 78.0,
+        "pred_bpm_mean": 69.57126166666666,
+        "mae": 8.428738333333332,
+        "n_pred": 360,
+        "n_ref": 360
+      },
+      {
+        "style": "apnea",
+        "start": 34.0,
+        "end": 64.0,
+        "ref_bpm_mean": null,
+        "pred_bpm_mean": 54.82426024464832,
+        "mae": null,
+        "n_pred": 327,
+        "n_ref": 0
+      },
+      {
+        "style": "normal",
+        "start": 64.0,
+        "end": 76.0,
+        "ref_bpm_mean": 45.0,
+        "pred_bpm_mean": 40.135115868263476,
+        "mae": 4.914597305389221,
+        "n_pred": 334,
+        "n_ref": 360
+      },
+      {
+        "style": "irregular",
+        "start": 76.0,
+        "end": 88.0,
+        "ref_bpm_mean": 44.395072222222225,
+        "pred_bpm_mean": 53.01693111111111,
+        "mae": 11.194131882716048,
+        "n_pred": 360,
+        "n_ref": 360
+      },
+      {
+        "style": "normal",
+        "start": 88.0,
+        "end": 104.0,
+        "ref_bpm_mean": 45.0,
+        "pred_bpm_mean": 49.253254375,
+        "mae": 4.867916041666667,
+        "n_pred": 480,
+        "n_ref": 480
+      }
+    ]
+  }
+}

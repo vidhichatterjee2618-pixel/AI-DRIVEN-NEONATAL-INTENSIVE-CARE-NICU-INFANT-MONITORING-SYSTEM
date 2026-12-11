@@ -1,0 +1,29 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# generated fixtures and recordings (recreate with make_synthetic_video)
+data/*.mp4
+data/*.jsonl
+data/*.truth.json
+data/_chrome_profile/
+data/*.log
+
+# pyflow build artifacts (recreate with third_party/pyflow/build_pyflow.bat)
+third_party/pyflow/build/
+third_party/pyflow/src/*.c
+third_party/pyflow/*.c
+third_party/pyflow/*.cpp
+third_party/pyflow/*.pyd
+third_party/pyflow/*.so
+third_party/pyflow/*.html
+
+# downloaded model weights (re-download; see README)
+models/*.task
+
+.flutter-plugins
+.flutter-plugins-dependencies
+flutter/build/
+flutter/.dart_tool/
+flutter/android/local.properties
