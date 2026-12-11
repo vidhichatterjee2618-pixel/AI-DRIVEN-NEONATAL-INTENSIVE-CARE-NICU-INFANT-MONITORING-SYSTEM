@@ -18,7 +18,9 @@ import os
 import json
 import math
 
-PROJECT_DIR = r"C:\Users\HP\.gemini\antigravity\scratch\NICU_3D_Visualization"
+# Resolve relative to this file (was a hard-coded Windows path that failed
+# on every other machine).
+PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 def run_tests():
     print("=" * 60)

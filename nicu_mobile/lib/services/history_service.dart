@@ -14,8 +14,15 @@ class HistoryService {
 
   final DateTime Function() _clock;
 
+  /// Set by `main()` when the app runs against the live replay bridge. The
+  /// History and Analytics screens then show the current session's stored
+  /// snapshots instead of the demo records.
+  static Future<List<MonitoringModel>> Function()? liveSource;
+
   /// Returns the recorded snapshots, in no particular order.
   Future<List<MonitoringModel>> loadHistory() async {
+    final live = liveSource;
+    if (live != null) return live();
     return buildMockHistory(_clock());
   }
 }

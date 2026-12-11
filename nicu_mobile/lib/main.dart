@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'providers/monitoring_provider.dart';
 import 'screens/main_navigation_screen.dart';
+import 'services/history_service.dart';
+import 'services/telemetry_service.dart';
 import 'utils/constants.dart';
 
 /// Application entry point.
@@ -24,7 +26,16 @@ class NicuApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<MonitoringProvider>(
       // 'create' is called once; the provider lives for the app lifetime.
-      create: (_) => MonitoringProvider(),
+      create: (_) {
+        final provider = MonitoringProvider();
+        // Live replay: flutter run --dart-define=NICU_WS_URL=ws://10.0.2.2:8765
+        const url = TelemetryService.configuredUrl;
+        if (url.isNotEmpty) {
+          provider.attachTelemetry(TelemetryService(url));
+          HistoryService.liveSource = provider.loadSessionHistory;
+        }
+        return provider;
+      },
       child: MaterialApp(
         title: AppConstants.appTitle,
         debugShowCheckedModeBanner: false,

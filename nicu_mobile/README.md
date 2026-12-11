@@ -130,6 +130,34 @@ flutter build apk --release
 
 ---
 
+### Live Replay Mode (Integrated System)
+
+The app can follow the live replay bridge in `../nicu_cv` instead of the bundled mock JSON. Live
+mode is opt-in; without the define the app behaves exactly as before (mock/demo data).
+
+```bash
+# 1. on the laptop: start bridge + replay (see ../nicu_cv/README.md)
+cd ../nicu_cv && python run.py
+# 2. Android emulator (10.0.2.2 = the laptop's loopback)
+cd ../nicu_mobile && flutter run --dart-define=NICU_WS_URL=ws://10.0.2.2:8765
+#    physical phone on the same Wi-Fi: ws://<laptop LAN IP>:8765
+```
+
+| Piece | File |
+|---|---|
+| WebSocket client (`dart:io`, no new package), reconnect with back-off | `lib/services/telemetry_service.dart` |
+| Session rules: reset on `session_start`, drop other sessions, ignore replayed `seq`, de-duplicate alerts by `event_id` | `MonitoringProvider.handleBridgeMessage` |
+| Live alert events (TEST-labelled) | `lib/models/live_event.dart`, Alerts tab |
+| Link / session / signal status strip (connected, warming up, no estimate, tracking lost, replay ended) | `LiveStatusStrip` in `dashboard_screen.dart` |
+| Session history from the bridge database | `HistoryService.liveSource` (History + Analytics tabs) |
+
+A missing respiration estimate is shown as `-- bpm` with the bridge's reason, never as 0.
+`android/app/src/main/AndroidManifest.xml` now declares `INTERNET` and `usesCleartextTraffic` for the
+LAN `ws://` link (academic prototype only).
+
+Tests: `test/live_bridge_test.dart` (unit, always run) and `test/live_bridge_e2e_test.dart` (needs a
+running bridge: `NICU_E2E_WS_URL=ws://127.0.0.1:8765 flutter test test/live_bridge_e2e_test.dart`).
+
 ## 6. Overall Architecture
 
 `nicu_mobile` follows a clean, layered MVVM/Provider separation so mock data can later be swapped for Firebase Realtime Database streams without modifying UI screens:

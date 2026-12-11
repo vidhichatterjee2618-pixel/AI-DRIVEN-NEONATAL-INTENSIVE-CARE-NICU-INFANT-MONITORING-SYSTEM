@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b1220" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="NICU Monitor" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<title>NICU Monitor (Prototype)</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="banner">ACADEMIC PROTOTYPE — NOT A MEDICAL DEVICE — NOT CLINICALLY VALIDATED</div>
+
+<header>
+  <h1>NICU Infant Monitor</h1>
+  <div class="conn">
+    <span id="dot" class="dot"></span>
+    <span id="connText">connecting…</span>
+    <span id="session" class="session">no session</span>
+    <button id="installBtn" class="ghost install" hidden>Install</button>
+    <button id="beep" class="ghost" title="Enable audio alerts">🔇 alerts</button>
+  </div>
+</header>
+
+<main>
+  <section class="tiles">
+    <div class="tile" id="tileRR">
+      <div class="label">Respiration</div>
+      <div class="value"><span id="rr">—</span><span class="unit">bpm</span></div>
+      <div class="sub" id="rrConf">confidence —</div>
+    </div>
+    <div class="tile" id="tileStress">
+      <div class="label">Stress index</div>
+      <div class="value"><span id="stress">—</span></div>
+      <div class="sub"><span id="band" class="band">—</span></div>
+    </div>
+    <div class="tile">
+      <div class="label">Since last breath</div>
+      <div class="value"><span id="gap">—</span><span class="unit">s</span></div>
+      <div class="sub" id="apneaFlag">apnea —</div>
+    </div>
+    <div class="tile">
+      <div class="label">Posture</div>
+      <div class="value small" id="posture">—</div>
+      <div class="sub" id="postureScore">—</div>
+    </div>
+  </section>
+
+  <section class="panels">
+    <div class="panel">
+      <h2>Respiration trend <span class="hint">(live)</span></h2>
+      <canvas id="rrChart" width="900" height="220"></canvas>
+    </div>
+    <div class="panel">
+      <h2>Stress index <span class="hint">(live)</span></h2>
+      <canvas id="stressChart" width="900" height="220"></canvas>
+    </div>
+  </section>
+
+  <section class="panel wide" id="alertPanel">
+    <h2>Alerts</h2>
+    <ul id="alerts" class="alerts"><li class="empty">no alerts yet</li></ul>
+  </section>
+
+  <section class="panel wide">
+    <h2>History</h2>
+    <div class="tablewrap">
+      <table id="history">
+        <thead><tr><th>t (s)</th><th>RR (bpm)</th><th>conf</th><th>gap (s)</th><th>stress</th><th>band</th><th>apnea</th><th>roi</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel wide">
+    <h2>Open 3D visualization</h2>
+    <p class="hint">The Three.js avatar visualizer consumes the same telemetry stream.</p>
+    <a class="link" href="../threejs/index.html" target="_blank" rel="noopener">Launch 3D view →</a>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

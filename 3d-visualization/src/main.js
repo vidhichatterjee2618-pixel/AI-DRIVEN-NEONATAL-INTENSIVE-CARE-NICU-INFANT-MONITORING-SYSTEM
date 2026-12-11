@@ -10,6 +10,7 @@ import { PoseMapper } from './poseMapper.js';
 import { IndicatorsManager } from './indicators.js';
 import { DataManager } from './dataManager.js';
 import { FirebaseService } from './firebaseService.js';
+import { BridgeService } from './bridgeService.js';
 
 window.addEventListener('DOMContentLoaded', async () => {
   console.log('Initializing NICU 3D Visualization Module...');
@@ -67,6 +68,34 @@ window.addEventListener('DOMContentLoaded', async () => {
     console.log(`[FirebaseService] ${status}: ${msg}`);
   };
 
+  // Live replay bridge (WebSocket). Enabled with ?live=1 or ?ws=ws://host:port.
+  const bridgeUrl = BridgeService.urlFromLocation();
+  let bridgeService = null;
+  if (bridgeUrl) {
+    const elMode = document.getElementById('badge-mode');
+    let sessionText = 'no session';
+    let linkText = 'connecting';
+    const renderMode = () => {
+      if (!elMode) return;
+      elMode.textContent = `LIVE BRIDGE · ${linkText} · ${sessionText}`;
+    };
+    bridgeService = new BridgeService(dataManager, {
+      url: bridgeUrl,
+      onStatusChange: (state, detail, svc) => {
+        if (state === 'connected') linkText = 'LINKED';
+        else if (state === 'disconnected') linkText = 'DISCONNECTED (retrying)';
+        else if (state === 'error') linkText = 'LINK ERROR';
+        else if (state === 'session') sessionText = detail ? `${detail.session_id}${detail.test ? ' · TEST' : ''}` : 'no session';
+        else if (state === 'session_end') sessionText = `${detail.session_id} · ${detail.end_reason === 'error' ? 'FAILED: ' + detail.error : 'replay ' + detail.end_reason}`;
+        else if (state === 'telemetry') sessionText = `${svc.sessionId} · t=${Number(detail.source_ts_s).toFixed(1)}s · ${detail.status}`;
+        else if (state === 'alert') console.warn('[BridgeService] alert', detail.label || '', detail.message);
+        if (state !== 'telemetry' || (detail.seq % 10) === 0) renderMode();
+      }
+    });
+    window.nicuBridge = bridgeService; // exposed for verification in the browser console
+    bridgeService.connect();
+  }
+
   // Attempt connection (will safely run in mock mode if unconfigured)
   firebaseService.connect();
 
@@ -85,7 +114,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (res.ok) {
       baselineMockData = await res.json();
       console.log('Loaded baseline mock data contract:', baselineMockData);
-      dataManager.processIncomingData(baselineMockData);
+      // In live mode the bridge owns the state; mock data must not overwrite it.
+      if (!bridgeService) dataManager.processIncomingData(baselineMockData);
     }
   } catch (err) {
     console.warn('Initial mock data fetch notice:', err.message);

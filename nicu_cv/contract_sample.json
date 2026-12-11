@@ -1,0 +1,48 @@
+{
+  "contract_version": 1,
+  "live_pipeline": {
+    "n_frames": 60,
+    "pose_detected": false,
+    "contract": {
+      "pose": {
+        "shoulder_position": null,
+        "hip_position": null,
+        "orientation": null
+      },
+      "vitals": {
+        "posture": null,
+        "movement_status": "normal"
+      }
+    }
+  },
+  "replay_detected": {
+    "n_records": 900,
+    "n_motion_samples": 64,
+    "detected_example": {
+      "pose": {
+        "shoulder_position": [
+          0.5,
+          0.3719
+        ],
+        "hip_position": [
+          0.5,
+          0.5953
+        ],
+        "orientation": "supine"
+      },
+      "vitals": {
+        "posture": "normal",
+        "movement_status": "elevated"
+      },
+      "meta": {
+        "detected": 1.0,
+        "posture_score": 0.82,
+        "torso_angle_deg": 3.0,
+        "mean_visibility": 0.93,
+        "jitter": 0.004,
+        "frame_index": 451.0
+      }
+    },
+    "not_detected_example": null
+  }
+}

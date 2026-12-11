@@ -67,6 +67,30 @@ class _AlertsScreenState extends State<AlertsScreen> {
   // Simulated alert history records for academic demonstration
   late List<AlertRecord> _alertHistory;
 
+  // Read state of live bridge events (keyed by unique event_id).
+  final Set<String> _readLiveIds = {};
+  List<String> _liveIds = const [];
+
+  /// Live bridge events when connected to a replay; the demo list otherwise.
+  List<AlertRecord> _effectiveAlerts(MonitoringProvider provider) {
+    if (!provider.isLive) return _alertHistory;
+    final live = provider.liveEvents;
+    _liveIds = [for (final e in live) e.eventId];
+    return [
+      for (final e in live)
+        AlertRecord(
+          id: e.eventId,
+          severity: e.severity,
+          category: e.category,
+          message: e.isTest && !e.message.startsWith('TEST')
+              ? 'TEST: ${e.message}'
+              : e.message,
+          timestamp: e.wallTs ?? 0,
+          isRead: _readLiveIds.contains(e.eventId),
+        ),
+    ];
+  }
+
   @override
   void initState() {
     super.initState();
@@ -113,6 +137,12 @@ class _AlertsScreenState extends State<AlertsScreen> {
   }
 
   void _toggleReadStatus(String id) {
+    if (_liveIds.contains(id)) {
+      setState(() {
+        if (!_readLiveIds.remove(id)) _readLiveIds.add(id);
+      });
+      return;
+    }
     setState(() {
       _alertHistory = _alertHistory.map((item) {
         if (item.id == id) {
@@ -125,25 +155,26 @@ class _AlertsScreenState extends State<AlertsScreen> {
 
   void _markAllAsRead() {
     setState(() {
+      _readLiveIds.addAll(_liveIds);
       _alertHistory = _alertHistory.map((item) => item.copyWith(isRead: true)).toList();
     });
   }
 
-  List<AlertRecord> _getFilteredAlerts() {
+  List<AlertRecord> _getFilteredAlerts(List<AlertRecord> all) {
     switch (_selectedFilter) {
       case 'Unread':
-        return _alertHistory.where((a) => !a.isRead).toList();
+        return all.where((a) => !a.isRead).toList();
       case 'Critical':
-        return _alertHistory
+        return all
             .where((a) => a.severity.toLowerCase() == 'critical')
             .toList();
       case 'Warning':
-        return _alertHistory
+        return all
             .where((a) => a.severity.toLowerCase() == 'warning')
             .toList();
       case 'All':
       default:
-        return _alertHistory;
+        return all;
     }
   }
 
@@ -159,8 +190,9 @@ class _AlertsScreenState extends State<AlertsScreen> {
         final hasMonitoringData = provider.data != null &&
             provider.data!.vitals != null &&
             activeAlert?.isActive != null;
-        final unreadCount = _alertHistory.where((a) => !a.isRead).length;
-        final filteredAlerts = _getFilteredAlerts();
+        final allAlerts = _effectiveAlerts(provider);
+        final unreadCount = allAlerts.where((a) => !a.isRead).length;
+        final filteredAlerts = _getFilteredAlerts(allAlerts);
 
         return Scaffold(
           backgroundColor: AppConstants.backgroundLight,
@@ -225,7 +257,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
 
                 // 2. Summary & section header card
                 _buildSummaryHeaderCard(
-                  totalAlerts: _alertHistory.length,
+                  totalAlerts: allAlerts.length,
                   unreadCount: unreadCount,
                   hasActiveLiveAlert: hasActiveLiveAlert,
                   hasMonitoringData: hasMonitoringData,

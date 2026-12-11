@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NICU 3D posture view (prototype)</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #0b1220; color: #e6edf7;
+    font: 14px/1.45 system-ui, sans-serif; overflow: hidden; }
+  #app { position: fixed; inset: 0; }
+  .banner { position: fixed; top: 0; left: 0; right: 0; padding: 6px 12px;
+    background: #ffb020; color: #1a1200; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+  .panel { position: fixed; left: 14px; bottom: 14px; padding: 12px 14px; min-width: 220px;
+    background: rgba(17, 26, 43, .88); border: 1px solid #263149; border-radius: 10px; }
+  .panel h1 { margin: 0 0 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #8fa0b8; }
+  .row { display: flex; justify-content: space-between; gap: 16px; padding: 2px 0; }
+  .row span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .band { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px;
+    text-transform: uppercase; letter-spacing: .06em; background: #35d07f; color: #07130b; }
+  .band.elevated { background: #ffb020; color: #1a1200; }
+  .band.critical { background: #ff4d4d; color: #220404; }
+  .hint { position: fixed; right: 14px; bottom: 14px; max-width: 300px; color: #8fa0b8; font-size: 12px; text-align: right; }
+  @media (max-width: 760px) {
+    .hint { display: none; }
+    .panel { left: 8px; right: 8px; bottom: 8px; min-width: 0; }
+  }
+  #error { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    max-width: 460px; padding: 16px 18px; background: #1a2438; border: 1px solid #ff4d4d;
+    border-radius: 10px; display: none; }
+  code { color: #9ecbff; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div class="banner">ACADEMIC PROTOTYPE — NOT A MEDICAL DEVICE — NOT CLINICALLY VALIDATED</div>
+<div id="app"></div>
+
+<div class="panel">
+  <h1>Tracked infant</h1>
+  <div class="row"><span>posture</span><span id="posture">—</span></div>
+  <div class="row"><span>respiration</span><span id="rr">— bpm</span></div>
+  <div class="row"><span>stress</span><span id="stress">—</span></div>
+  <div class="row"><span>status</span><span><span id="band" class="band">—</span></span></div>
+  <div class="row"><span>link</span><span id="conn">connecting…</span></div>
+  <div class="row"><span>signal</span><span id="status">—</span></div>
+  <div class="row"><span>session</span><span id="session" style="font-size:11px">—</span></div>
+</div>
+<div class="hint">The avatar rotates from the pose contract. Colour follows the stress band.
+  Charts and history: <a href="../web/index.html" style="color:#4da3ff">caregiver dashboard</a>.</div>
+<div id="error"></div>
+
+<script type="module">
+import * as THREE from "three";
+
+const PARAMS = new URLSearchParams(location.search);
+const WS_URL = PARAMS.get("ws") || `ws://${location.hostname}:8765`;
+const MOCK_URL = PARAMS.get("mock");
+const COLORS = { normal: 0x35d07f, elevated: 0xffb020, critical: 0xff4d4d };
+const POSTURE = {
+  supine: { rx: -Math.PI / 2, rz: 0 },
+  prone: { rx: Math.PI / 2, rz: 0 },
+  left_lateral: { rx: -Math.PI / 2, rz: 0.85 },
+  right_lateral: { rx: -Math.PI / 2, rz: -0.85 },
+  lateral: { rx: -Math.PI / 2, rz: 0.45 },
+  unknown: { rx: -Math.PI / 2, rz: 0 },
+};
+
+const app = document.getElementById("app");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1220);
+scene.fog = new THREE.Fog(0x0b1220, 3.4, 8);
+
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 40);
+
+function frameCamera() {
+  const aspect = Math.max(0.4, innerWidth / Math.max(1, innerHeight));
+  const dist = Math.min(6.5, 2.9 / Math.min(1.2, aspect));
+  camera.aspect = aspect;
+  camera.position.set(dist * 0.62, dist * 0.75, dist);
+  camera.lookAt(0, 0.1, 0);
+  camera.updateProjectionMatrix();
+}
+frameCamera();
+
+scene.add(new THREE.HemisphereLight(0xdfeaff, 0x1a2438, 1.1));
+const key = new THREE.DirectionalLight(0xffffff, 1.6);
+key.position.set(2.5, 4, 3);
+scene.add(key);
+
+const pad = new THREE.Mesh(
+  new THREE.BoxGeometry(2.6, 0.08, 1.5),
+  new THREE.MeshStandardMaterial({ color: 0x1a2438, roughness: 0.9 })
+);
+pad.position.y = -0.42;
+scene.add(pad);
+
+const body = new THREE.Group();
+scene.add(body);
+
+const material = new THREE.MeshStandardMaterial({ color: COLORS.normal, roughness: 0.55, metalness: 0.05 });
+const dark = new THREE.MeshStandardMaterial({ color: 0x9ecbff, roughness: 0.7 });
+
+function limb(w, h, d, x, y, z, rz = 0) {
+  const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(w, h, 6, 12), material);
+  mesh.position.set(x, y, z);
+  mesh.rotation.z = rz;
+  body.add(mesh);
+  return mesh;
+}
+
+const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.62, 8, 16), material);
+torso.position.y = 0.02;
+body.add(torso);
+
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 18), dark);
+head.position.y = 0.58;
+body.add(head);
+
+limb(0.09, 0.42, 0.09, -0.37, 0.08, 0, 0.55);
+limb(0.09, 0.42, 0.09, 0.37, 0.08, 0, -0.55);
+limb(0.1, 0.46, 0.1, -0.2, -0.5, 0, 0.18);
+limb(0.1, 0.46, 0.1, 0.2, -0.5, 0, -0.18);
+
+const grid = new THREE.GridHelper(8, 16, 0x263149, 0x1a2438);
+grid.position.y = -0.47;
+scene.add(grid);
+
+const clock = new THREE.Clock();
+const target = { rx: -Math.PI / 2, rz: 0 };
+let alive = true;
+let sessionId = null;
+let lastSeq = 0;
+
+function setText(id, text) {
+  const node = document.getElementById(id);
+  if (node && node.textContent !== text) node.textContent = text;
+}
+
+function apply(rec) {
+  if (!rec) return;
+  if (rec.session_id && sessionId && rec.session_id !== sessionId) return; // stale session
+  if (rec.session_id && !sessionId) sessionId = rec.session_id;
+  if (rec.seq && rec.seq <= lastSeq) return;
+  lastSeq = rec.seq || lastSeq;
+  setText("session", sessionId || "—");
+  setText("status", (rec.status || "—").replace("_", " ") + (rec.tracking && rec.tracking.state === "lost" ? " (landmarks missing)" : ""));
+  const pose = rec.pose || {};
+  const stress = rec.stress || {};
+  const resp = rec.respiration || {};
+  const posture = pose.detected ? pose.posture : "unknown";
+  const next = POSTURE[posture] || POSTURE.unknown;
+  target.rx = next.rx;
+  target.rz = next.rz;
+
+  setText("posture", pose.detected ? posture : "not detected");
+  setText("rr", resp.rate_bpm == null ? "— bpm" : `${Number(resp.rate_bpm).toFixed(1)} bpm`);
+  setText("stress", stress.score == null ? "—" : Number(stress.score).toFixed(2));
+  const band = stress.band || "normal";
+  const badge = document.getElementById("band");
+  badge.textContent = band;
+  badge.className = `band ${band}`;
+  material.color.setHex(COLORS[band] || COLORS.normal);
+}
+
+function fail(message) {
+  const box = document.getElementById("error");
+  box.style.display = "block";
+  box.innerHTML = message;
+  alive = false;
+}
+
+function connect() {
+  let ws;
+  try { ws = new WebSocket(WS_URL); } catch { fail("Bad WebSocket URL."); return; }
+  ws.onopen = () => setText("conn", "live");
+  ws.onclose = () => {
+    setText("conn", "disconnected — retrying");
+    if (alive) setTimeout(connect, 2000);
+  };
+  ws.onerror = () => setText("conn", "connection error");
+  ws.onmessage = (evt) => {
+    let msg;
+    try { msg = JSON.parse(evt.data); } catch { return; }
+    if (msg.type === "telemetry") apply(msg.data);
+    else if (msg.type === "session_start") {
+      sessionId = msg.data?.session_id || null;
+      lastSeq = 0;
+      setText("session", sessionId || "—");
+      setText("status", "session started");
+    } else if (msg.type === "session_end") {
+      if (msg.data?.session_id === sessionId) setText("status", msg.data.end_reason === "error" ? `FAILED: ${msg.data.error}` : `replay ${msg.data.end_reason}`);
+    } else if (msg.type === "snapshot") {
+      sessionId = msg.data?.session?.session_id || null;
+      lastSeq = 0;
+      const rows = msg.data?.history;
+      if (Array.isArray(rows) && rows.length) apply(rows[rows.length - 1]);
+    }
+  };
+}
+
+async function replay(url) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = (await res.text()).split("\n").map((l) => l.trim()).filter(Boolean).map((l) => JSON.parse(l));
+    if (!rows.length) throw new Error("empty file");
+    setText("conn", `replay (${rows.length})`);
+    const step = PARAMS.get("speed") || 20;
+    let i = 0;
+    apply(rows[0]);
+    const timer = setInterval(() => {
+      apply(rows[Math.min(i, rows.length - 1)]);
+      i += 1;
+      if (i >= rows.length) clearInterval(timer);
+    }, Math.max(16, 33 / Number(step)));
+  } catch (err) {
+    fail(`Could not load <code>${url}</code>: ${err.message}<br><br>Run the bridge, or pass <code>?mock=/data/synthetic_test.jsonl</code>.`);
+  }
+}
+
+addEventListener("resize", () => {
+  frameCamera();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  body.rotation.x += (target.rx - body.rotation.x) * Math.min(1, dt * 3.2);
+  body.rotation.z += (target.rz - body.rotation.z) * Math.min(1, dt * 3.2);
+  renderer.render(scene, camera);
+}
+
+if (MOCK_URL) replay(MOCK_URL); else connect();
+animate();
+</script>
+</body>
+</html>

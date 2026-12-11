@@ -1,5 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Live replay bridge over the LAN (ws://). Academic prototype only:
+         remove cleartext before any real deployment. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
+        android:usesCleartextTraffic="true"
         android:label="nicu_mobile"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

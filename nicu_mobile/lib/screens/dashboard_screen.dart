@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../models/monitoring_model.dart';
 import '../providers/monitoring_provider.dart';
+import '../services/telemetry_service.dart';
 import '../utils/constants.dart';
 import '../utils/formatters.dart';
 import '../widgets/alert_banner.dart';
@@ -98,6 +99,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // ── Body: routes to correct state view ───────────────────────────────────
 
   Widget _buildBody(BuildContext context, MonitoringProvider provider) {
+    if (provider.isLive && !provider.hasData) {
+      return _LiveWaitingView(provider: provider);
+    }
     if (provider.isLoading || (!provider.hasData && provider.errorMessage == null)) {
       return _LoadingView();
     }
@@ -248,6 +252,10 @@ class _DataView extends StatelessWidget {
           SliverToBoxAdapter(
             child: _PatientHeader(data: data, provider: provider),
           ),
+
+          // ── Live replay link / signal status (live mode only) ──────────
+          if (provider.isLive)
+            SliverToBoxAdapter(child: LiveStatusStrip(provider: provider)),
 
           // ── Alert banner (only when active) ──────────────────────────
           SliverToBoxAdapter(
@@ -486,9 +494,11 @@ class _PatientHeader extends StatelessWidget {
                 const SizedBox(height: 2),
                 // Data source: clearly states MOCK/DEMO — never claims live
                 Text(
-                  provider.isSimulatedStreamActive
-                      ? '● Simulation Active  •  ${AppConstants.demoDataLabel}'
-                      : '◎ Static Mock  •  ${AppConstants.demoDataLabel}',
+                  provider.isLive
+                      ? '● ${provider.dataSourceLabel}  •  ${provider.clipId ?? 'clip ?'}'
+                      : provider.isSimulatedStreamActive
+                          ? '● Simulation Active  •  ${AppConstants.demoDataLabel}'
+                          : '◎ Static Mock  •  ${AppConstants.demoDataLabel}',
                   style: TextStyle(
                     color: Colors.white.withAlpha(200),
                     fontSize: 11,
@@ -520,6 +530,120 @@ class _PatientHeader extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Human text for the backend signal status (never shows a missing rate as 0).
+String liveStatusText(String? status) {
+  switch (status) {
+    case 'ok':
+      return 'Estimate available';
+    case 'warming_up':
+      return 'Warming up: no estimate yet';
+    case 'no_estimate':
+      return 'No respiration estimate';
+    case 'tracking_lost':
+      return 'Tracking lost: no estimate';
+    case 'invalid_input':
+      return 'Invalid input frame';
+    case 'ended':
+      return 'Replay ended';
+    default:
+      return 'Waiting for telemetry';
+  }
+}
+
+String liveConnectionText(BridgeConnection c) {
+  switch (c) {
+    case BridgeConnection.connected:
+      return 'Connected';
+    case BridgeConnection.connecting:
+      return 'Connecting…';
+    case BridgeConnection.disconnected:
+      return 'Disconnected, retrying';
+    case BridgeConnection.idle:
+      return 'Not connected';
+  }
+}
+
+/// Live link + session + signal status strip shown above the metric cards.
+class LiveStatusStrip extends StatelessWidget {
+  final MonitoringProvider provider;
+
+  const LiveStatusStrip({super.key, required this.provider});
+
+  @override
+  Widget build(BuildContext context) {
+    final connected = provider.connection == BridgeConnection.connected;
+    final status = provider.signalStatus;
+    final degraded = !connected ||
+        status == 'tracking_lost' ||
+        status == 'invalid_input' ||
+        provider.sessionError != null;
+    final color = degraded ? AppConstants.statusWarning : AppConstants.statusNormal;
+    final ts = provider.sourceTimestamp;
+    final parts = <String>[
+      liveConnectionText(provider.connection),
+      'Session ${provider.sessionId ?? '—'}',
+      if (ts != null) 't=${ts.toStringAsFixed(1)} s',
+      provider.sessionError != null
+          ? 'Replay failed: ${provider.sessionError}'
+          : liveStatusText(status),
+    ];
+    return Container(
+      key: const Key('live-status-strip'),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withAlpha(30),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withAlpha(120)),
+      ),
+      child: Row(
+        children: [
+          Icon(connected ? Icons.wifi_tethering : Icons.portable_wifi_off,
+              size: 16, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              parts.join('  •  '),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Live mode before the first record of a session (or after a failed replay).
+class _LiveWaitingView extends StatelessWidget {
+  final MonitoringProvider provider;
+
+  const _LiveWaitingView({required this.provider});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        LiveStatusStrip(provider: provider),
+        const SizedBox(height: 32),
+        if (provider.sessionError == null)
+          const Center(child: CircularProgressIndicator())
+        else
+          const Icon(Icons.error_outline, size: 40, color: AppConstants.statusCritical),
+        const SizedBox(height: 16),
+        Center(
+          child: Text(
+            provider.sessionError != null
+                ? 'The replay could not be read. Check the video path on the bridge.'
+                : 'Waiting for live replay telemetry from ${provider.connectionDetail ?? TelemetryService.configuredUrl}',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
     );
   }
 }

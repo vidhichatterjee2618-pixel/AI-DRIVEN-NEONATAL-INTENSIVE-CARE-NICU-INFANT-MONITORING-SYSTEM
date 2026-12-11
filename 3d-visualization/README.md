@@ -230,6 +230,28 @@ Team members testing without Firebase credentials can:
 
 ---
 
+### Method 3: Live Replay Bridge (Integrated System)
+
+`src/bridgeService.js` connects the module to the NICU telemetry bridge (`../nicu_cv`, WebSocket,
+contract v2) and feeds each record's `contract` block into the same
+`DataManager.processIncomingData()` entry point used by the Firebase adapter.
+
+```bash
+cd ../nicu_cv && python run.py          # serves this module at /viz/
+# open http://127.0.0.1:8123/viz/index.html?live=1
+# or, with this module served elsewhere: index.html?ws=ws://<bridge host>:8765
+```
+
+- A new replay session (`session_start`) resets the viewer; telemetry from another session or with a
+  replayed `seq` is ignored.
+- Missing landmarks keep the last pose and flag it stale (existing behaviour); the tracking badge shows
+  "Tracking Lost - Landmarks Missing" when the backend reports `tracking.state = lost`.
+- A null respiration rate shows the backend reason (warming up / no estimate / tracking lost).
+- The header badge shows link state, session ID, source time and status.
+
+Without `?live=1` / `?ws=` the module runs exactly as before (mock data, test cases, Firebase adapter).
+Tests: `npm test` (= `node --test tests/*.test.mjs && python test_suite.py`).
+
 ## 6. Architectural Limitations & Future Enhancements
 
 ### Current Limitations
