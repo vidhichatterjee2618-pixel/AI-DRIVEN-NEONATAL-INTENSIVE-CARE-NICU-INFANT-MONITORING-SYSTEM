@@ -27,6 +27,25 @@ void main() {
       expect(AppFormatters.formatStressScore(null), '--');
     });
 
+    test('formatDateOnly formats the date and handles null/invalid', () {
+      final formatted = AppFormatters.formatDateOnly(1794500000);
+      expect(formatted, contains('2026'));
+      expect(formatted, isNot(contains(':')));
+      expect(AppFormatters.formatDateOnly(null), '--');
+      expect(AppFormatters.formatDateOnly(0), '--');
+      expect(AppFormatters.formatDateOnly(-5), '--');
+    });
+
+    test('formatShortTime and formatDayMonth format and handle null/invalid', () {
+      final ts = DateTime(2026, 12, 11, 9, 5).millisecondsSinceEpoch ~/ 1000;
+      expect(AppFormatters.formatShortTime(ts), '09:05');
+      expect(AppFormatters.formatDayMonth(ts), '11 Dec');
+      expect(AppFormatters.formatShortTime(null), '--:--');
+      expect(AppFormatters.formatShortTime(0), '--:--');
+      expect(AppFormatters.formatDayMonth(null), '--');
+      expect(AppFormatters.formatDayMonth(-1), '--');
+    });
+
     test('capitalize transforms strings cleanly', () {
       expect(AppFormatters.capitalize('supine'), 'Supine');
       expect(AppFormatters.capitalize('NORMAL'), 'Normal');

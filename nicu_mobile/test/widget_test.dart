@@ -1,30 +1,48 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+// Smoke test: verifies the app boots, the DashboardScreen is rendered,
+// and no layout exceptions are thrown.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:nicu_mobile/main.dart';
+import 'package:nicu_mobile/providers/monitoring_provider.dart';
+import 'package:nicu_mobile/screens/dashboard_screen.dart';
+import 'package:nicu_mobile/utils/constants.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('App boots and DashboardScreen renders without crashing',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider<MonitoringProvider>(
+        create: (_) => MonitoringProvider(),
+        child: const MaterialApp(home: DashboardScreen()),
+      ),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    // First frame: loading state must be visible
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(DashboardScreen), findsOneWidget);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('DashboardScreen app bar contains the dashboard title',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider<MonitoringProvider>(
+        create: (_) => MonitoringProvider(),
+        child: const MaterialApp(home: DashboardScreen()),
+      ),
+    );
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text(AppConstants.dashboardTitle), findsOneWidget);
+  });
+
+  testWidgets('DashboardScreen shows DEMO label in app bar',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider<MonitoringProvider>(
+        create: (_) => MonitoringProvider(),
+        child: const MaterialApp(home: DashboardScreen()),
+      ),
+    );
+
+    expect(find.text('DEMO'), findsOneWidget);
   });
 }

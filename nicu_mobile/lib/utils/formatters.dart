@@ -43,6 +43,49 @@ class AppFormatters {
     }
   }
 
+  /// Date only: "12 Nov 2026". Returns '--' if the timestamp is null or invalid.
+  static String formatDateOnly(int? timestamp) {
+    if (timestamp == null || timestamp <= 0) {
+      return '--';
+    }
+    try {
+      final dateTime = DateTime.fromMillisecondsSinceEpoch(timestamp * 1000);
+      final day = dateTime.day.toString().padLeft(2, '0');
+      return '$day ${_monthName(dateTime.month)} ${dateTime.year}';
+    } catch (_) {
+      return '--';
+    }
+  }
+
+  /// Short time: "09:05". Returns '--:--' if the timestamp is null or invalid.
+  static String formatShortTime(int? timestamp) {
+    if (timestamp == null || timestamp <= 0) {
+      return '--:--';
+    }
+    try {
+      final dateTime = DateTime.fromMillisecondsSinceEpoch(timestamp * 1000);
+      final hour = dateTime.hour.toString().padLeft(2, '0');
+      final minute = dateTime.minute.toString().padLeft(2, '0');
+      return '$hour:$minute';
+    } catch (_) {
+      return '--:--';
+    }
+  }
+
+  /// Day and month: "11 Dec". Returns '--' if the timestamp is null or invalid.
+  static String formatDayMonth(int? timestamp) {
+    if (timestamp == null || timestamp <= 0) {
+      return '--';
+    }
+    try {
+      final dateTime = DateTime.fromMillisecondsSinceEpoch(timestamp * 1000);
+      final day = dateTime.day.toString().padLeft(2, '0');
+      return '$day ${_monthName(dateTime.month)}';
+    } catch (_) {
+      return '--';
+    }
+  }
+
   /// Formats respiration rate with unit: "45 bpm" or "-- bpm"
   static String formatRespirationRate(num? rate) {
     if (rate == null) return '-- bpm';
